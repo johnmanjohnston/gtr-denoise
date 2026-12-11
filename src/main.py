@@ -1,6 +1,7 @@
 from pydub.audio_segment import AudioSegment, effects
 import torch
 import torchaudio
+import torchcodec
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -21,32 +22,36 @@ f = "./data/music/dataset4/Ibanez 2820/fast/pop/audio/pop_1_160BPM.wav"
 # plt.plot(t.mT.detach().cpu().numpy())
 # plt.savefig("img.png")
 
-def generateSTFT(path, out):
-    # audio: AudioSegment = effects.normalize(AudioSegment.from_file(path), headroom=0.01)
-    audio: AudioSegment = AudioSegment.from_file(path)
-    samples: np.ndarray = np.array(audio.get_array_of_samples())
+def generateSTFT(path: str, frameOffset: int, numFrames: int) -> torch.Tensor:
+    metadata = torchcodec.decoders.AudioDecoder(path).metadata
+    assert(metadata.duration_seconds != None)
+    assert(metadata.sample_rate != None)
+    numSamples = metadata.duration_seconds*metadata.sample_rate
+    print(f"{numSamples=}")
 
-    print(samples)
-    print(len(samples))
+    waveform, _ = torchaudio.load(path, frame_offset=frameOffset, num_frames=numFrames)
+    waveform = waveform.mean(dim=0)
 
-    sampleRate = 44100
     nfft = 256
     hopLength = nfft//2
-    window = torch.hann_window(nfft)
+    window = torch.hann_window(nfft).cpu()
 
-    t: torch.Tensor = torch.from_numpy(samples).float()
-    stft: torch.Tensor = torch.stft(t,
-                                    nfft,
-                                    hopLength,
-                                    nfft,
-                                    window,
-                                    return_complex=True)
+    stft = torch.stft(
+        waveform,
+        nfft,
+        hopLength,
+        nfft,
+        window,
+        return_complex=True
+    )
 
-    # graphical
+    return stft
+
+def plotSTFT(stft: torch.Tensor, out: str) -> None:
     magnitude = torch.abs(stft)
     logd = 20*torch.log10(magnitude + 1e-8)
 
-    plt.figure(figsize=(24, 4))
+    plt.figure(figsize=(32, 4))
     plt.imshow(
         logd.numpy(),
         aspect="auto",
@@ -60,5 +65,32 @@ def generateSTFT(path, out):
     plt.savefig(out)
     print(f"written to {out}")
 
-generateSTFT("./data/music/dataset4/Ibanez 2820/fast/pop/audio/pop_1_160BPM.wav", "clean.png")
-generateSTFT("./data/music/dataset4/Ibanez 2820/fast/pop/audio/pop_1_160BPM_NOISY.wav", "noisy.png")
+def windowAudioFile(path: str) -> None:
+    WINDOW_LENGTH: int = 8192
+    WINDOW_OVERLAP: int = WINDOW_LENGTH//4
+
+    metadata = torchcodec.decoders.AudioDecoder(path).metadata
+    assert(metadata.duration_seconds != None)
+    assert(metadata.sample_rate != None)
+    numSamples: int = int(metadata.duration_seconds*metadata.sample_rate)
+
+    i: int = 0
+    while i <= numSamples:
+        frameOffset: int = i
+        numFrames: int = min(WINDOW_LENGTH, numSamples - frameOffset)
+
+        i += WINDOW_LENGTH-WINDOW_OVERLAP
+
+        print(f"{frameOffset=}; {numFrames=}; numSamples-frameOffset={numSamples - frameOffset}")
+
+
+# plotSTFT(
+#     generateSTFT("./data/music/dataset4/Ibanez 2820/fast/pop/audio/pop_1_160BPM.wav", 992250-1000, 5000), 
+#     "clean.png"
+# )
+# plotSTFT(
+#     generateSTFT("./data/music/dataset4/Ibanez 2820/fast/pop/audio/pop_1_160BPM_NOISY.wav", 992250-1000, 5000), 
+#     "noisy.png"
+# )
+
+windowAudioFile(f)
