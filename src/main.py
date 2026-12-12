@@ -15,7 +15,8 @@ print(f"{device=}")
 # dataset.traverseRaw()
 
 # # f = dataset.audioFiles[0]
-f = "./data/music/dataset4/Ibanez 2820/fast/pop/audio/pop_1_160BPM.wav"
+# f = "./data/music/dataset4/Ibanez 2820/fast/pop/audio/pop_1_160BPM.wav"
+f = "./data/music/dataset2/audio/LP_Lick3_MN_Lage.wav"
 # print(f)
 # t, sr = torchaudio.load(f)
 # print(t.shape)
@@ -66,23 +67,27 @@ def plotSTFT(stft: torch.Tensor, out: str) -> None:
     print(f"written to {out}")
 
 def windowAudioFile(path: str) -> None:
-    WINDOW_LENGTH: int = 8192
-    WINDOW_OVERLAP: int = WINDOW_LENGTH//4
+    WINDOW_LENGTH = 2**16
+    WINDOW_OVERLAP = WINDOW_LENGTH//8
 
     metadata = torchcodec.decoders.AudioDecoder(path).metadata
     assert(metadata.duration_seconds != None)
     assert(metadata.sample_rate != None)
     numSamples: int = int(metadata.duration_seconds*metadata.sample_rate)
 
-    i: int = 0
-    while i <= numSamples:
-        frameOffset: int = i
-        numFrames: int = min(WINDOW_LENGTH, numSamples - frameOffset)
+    # throw away last window because it cannot be WINDOW_LENGTH samples long
+    numWindows: int = (numSamples // (WINDOW_LENGTH - WINDOW_OVERLAP))
 
-        i += WINDOW_LENGTH-WINDOW_OVERLAP
+    for i in range(numWindows):
+        frameOffset = i * (WINDOW_LENGTH - WINDOW_OVERLAP)
+        numFrames = WINDOW_LENGTH
+
+        stft = generateSTFT(
+            path, frameOffset, numFrames
+        )
+        plotSTFT(stft, f"{i}_clean.png")
 
         print(f"{frameOffset=}; {numFrames=}; numSamples-frameOffset={numSamples - frameOffset}")
-
 
 # plotSTFT(
 #     generateSTFT("./data/music/dataset4/Ibanez 2820/fast/pop/audio/pop_1_160BPM.wav", 992250-1000, 5000), 
