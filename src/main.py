@@ -5,7 +5,7 @@ import torchcodec
 import matplotlib.pyplot as plt
 import numpy as np
 
-import dataset
+import augmentation
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 torch.set_default_device(device)
@@ -45,6 +45,8 @@ def generateSTFT(path: str, frameOffset: int, numFrames: int) -> torch.Tensor:
         window,
         return_complex=True
     )
+
+    print(stft)
 
     return stft
 

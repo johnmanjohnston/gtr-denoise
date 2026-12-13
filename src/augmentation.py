@@ -42,7 +42,7 @@ def synthesiseNoisyFiles():
 
         print(f"{i}) {cleanAudioFile}")
         cleanAudio: AudioSegment = AudioSegment.from_file(cleanAudioFile)
-        noiseSample: AudioSegment = AudioSegment.from_file(noiseSampleSources[0]) + noiseGain
+        noiseSample: AudioSegment = AudioSegment.from_file(noiseSampleSources[randint(0, len(noiseSampleSources)-1)]) + noiseGain
         assert(len(noiseSample) > len(cleanAudio))
 
         offsetUpperBound = len(noiseSample) - len(cleanAudio)
