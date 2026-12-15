@@ -11,3 +11,4 @@ share/
 __pycache__/
 pyvenv.cfg
 *.png
+*.pt
